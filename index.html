@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Convergence</title>
+
+<!-- ── PWA Meta ─────────────────────────────── -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#07070e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Convergence">
+<meta name="application-name" content="Convergence">
+<meta name="description" content="Guess words through layered clues and converge on the answer.">
+
+<!-- ── Apple Touch Icons ────────────────────── -->
+<link rel="apple-touch-icon" href="icons/icon-152x152.png">
+<link rel="apple-touch-icon" sizes="72x72"   href="icons/icon-72x72.png">
+<link rel="apple-touch-icon" sizes="96x96"   href="icons/icon-96x96.png">
+<link rel="apple-touch-icon" sizes="128x128" href="icons/icon-128x128.png">
+<link rel="apple-touch-icon" sizes="144x144" href="icons/icon-144x144.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152x152.png">
+<link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192x192.png">
+
+<!-- ── Favicon ──────────────────────────────── -->
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32x32.png">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+
+<!-- ── Fonts ────────────────────────────────── -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Mono:wght@300;400;500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+
+<!-- ── Open Graph ───────────────────────────── -->
+<meta property="og:title" content="Convergence">
+<meta property="og:description" content="Guess words through layered clues. How fast can you converge?">
+<meta property="og:type" content="website">
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #07070e; --surface: rgba(255,255,255,0.025); --border: rgba(255,255,255,0.07);
+    --text: #e8e4dc; --muted: rgba(232,228,220,0.35); --faint: rgba(232,228,220,0.12);
+    --accent: #c9a96e; --accent-glow: rgba(201,169,110,0.15);
+    --danger: #f87171; --success: #6ee7b7;
+    --mono: 'DM Mono', monospace; --serif: 'Cormorant Garamond', serif; --sans: 'Jost', sans-serif;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  body {
+    background:var(--bg); color:var(--text); font-family:var(--sans); font-weight:300;
+    min-height:100vh; min-height: 100dvh;
+    overflow-x:hidden;
+    padding-top: var(--safe-top);
+    padding-bottom: var(--safe-bottom);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+  body::before { content:''; position:fixed; inset:0; background: radial-gradient(ellipse 80% 60% at 20% 10%, rgba(201,169,110,0.06) 0%, transparent 60%), radial-gradient(ellipse 60% 80% at 80% 80%, rgba(110,150,201,0.04) 0%, transparent 55%); pointer-events:none; z-index:0; }
+  body::after { content:''; position:fixed; inset:0; background-image: linear-gradient(rgba(255,255,255,0.008) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.008) 1px, transparent 1px); background-size:60px 60px; pointer-events:none; z-index:0; }
+  #app { position:relative; z-index:1; max-width:560px; margin:0 auto; padding:32px 20px 120px; }
+  .mono { font-family:var(--mono); }
+
+  /* Header */
+  #header { text-align:center; margin-bottom:28px; }
+  #header .eyebrow { font-size:9px; letter-spacing:0.35em; color:var(--faint); text-transform:uppercase; margin-bottom:8px; }
+  #title { font-family:var(--serif); font-size:clamp(46px,11vw,64px); font-weight:300; line-height:0.95; letter-spacing:0.03em; background:linear-gradient(150deg,#e8e4dc 20%,#c9a96e 65%,rgba(201,169,110,0.5) 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+  #cat-badge { display:none; margin-top:12px; justify-content:center; align-items:center; gap:6px; }
+  #cat-badge.visible { display:inline-flex; }
+  .badge { display:inline-flex; align-items:center; gap:6px; padding:4px 14px; border-radius:100px; font-size:11px; letter-spacing:0.1em; border:1px solid; }
+
+  /* Stats */
+  #stats-bar { display:flex; justify-content:center; gap:36px; margin-bottom:22px; }
+  .stat-item { text-align:center; }
+  .stat-val { font-family:var(--serif); font-size:20px; font-weight:400; }
+  .stat-lbl { font-size:8px; letter-spacing:0.22em; text-transform:uppercase; color:var(--faint); margin-top:1px; }
+
+  /* Animations */
+  .screen { animation:fadeUp 0.45s cubic-bezier(0.16,1,0.3,1) forwards; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes pop { 0%{transform:scale(0.8);opacity:0} 65%{transform:scale(1.03)} 100%{transform:scale(1);opacity:1} }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  @keyframes shimmer { 0%{background-position:-200% center} 100%{background-position:200% center} }
+
+  /* Install banner */
+  #install-banner {
+    display:none; margin-bottom:16px;
+    background:rgba(201,169,110,0.07); border:1px solid rgba(201,169,110,0.25);
+    border-radius:14px; padding:12px 16px;
+    animation:fadeUp 0.4s ease;
+  }
+  #install-banner.visible { display:flex; align-items:center; gap:12px; }
+  .install-icon { font-size:22px; flex-shrink:0; }
+  .install-text { flex:1; font-size:12px; color:var(--muted); line-height:1.5; }
+  .install-text strong { color:var(--accent); font-weight:400; }
+  #install-btn {
+    background:var(--accent); color:#07070e; border:none;
+    border-radius:8px; padding:7px 14px; font-family:var(--sans);
+    font-size:11px; font-weight:500; letter-spacing:0.07em; cursor:pointer;
+    flex-shrink:0; transition:opacity 0.2s;
+  }
+  #install-btn:hover { opacity:0.85; }
+  #install-dismiss {
+    background:transparent; border:none; color:var(--faint);
+    font-size:16px; cursor:pointer; padding:4px; flex-shrink:0;
+    transition:color 0.2s;
+  }
+  #install-dismiss:hover { color:var(--muted); }
+
+  /* Offline indicator */
+  #offline-bar {
+    display:none; position:fixed; top:0; left:0; right:0; z-index:200;
+    background:#f87171; color:#07070e; text-align:center;
+    font-size:11px; font-family:var(--sans); letter-spacing:0.1em; font-weight:500;
+    padding:8px; padding-top:calc(8px + var(--safe-top));
+  }
+  #offline-bar.visible { display:block; }
+
+  /* Idle */
+  #idle-desc { text-align:center; color:var(--muted); line-height:1.9; font-size:13px; margin-bottom:24px; }
+  #idle-desc em { color:#fb923c; font-style:normal; }
+
+  /* Difficulty */
+  #difficulty-row { display:flex; gap:8px; margin-bottom:18px; justify-content:center; }
+  .diff-btn { flex:1; max-width:160px; padding:10px 0; border-radius:10px; border:1px solid var(--border); background:var(--surface); color:var(--muted); font-family:var(--sans); font-size:12px; letter-spacing:0.12em; cursor:pointer; transition:all 0.2s; text-transform:uppercase; }
+  .diff-btn.active[data-diff="easy"] { background:rgba(110,231,183,0.1); border-color:rgba(110,231,183,0.4); color:#6ee7b7; }
+  .diff-btn.active[data-diff="hard"] { background:rgba(248,113,113,0.1); border-color:rgba(248,113,113,0.4); color:#f87171; }
+  .diff-label { font-size:9px; display:block; opacity:0.6; margin-top:2px; letter-spacing:0.08em; text-transform:none; }
+
+  /* Category grid */
+  #cat-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; margin-bottom:22px; }
+  .cat-btn { background:var(--surface); border:1.5px solid var(--border); border-radius:13px; padding:12px 6px; cursor:pointer; text-align:center; transition:all 0.18s; color:var(--text); }
+  .cat-btn:hover { background:rgba(255,255,255,0.04); border-color:rgba(255,255,255,0.12); transform:translateY(-1px); }
+  .cat-btn.selected { transform:translateY(-2px); }
+  .cat-icon { font-size:22px; display:block; margin-bottom:5px; }
+  .cat-name { font-size:9px; font-weight:500; letter-spacing:0.09em; text-transform:uppercase; line-height:1.2; }
+
+  /* Start button */
+  #start-btn { display:block; width:100%; padding:15px; border-radius:14px; border:none; font-family:var(--serif); font-size:18px; letter-spacing:0.06em; cursor:pointer; transition:all 0.25s; position:relative; overflow:hidden; }
+  #start-btn::before { content:''; position:absolute; inset:0; background:linear-gradient(90deg,transparent,rgba(255,255,255,0.08),transparent); background-size:200% 100%; animation:shimmer 2.5s linear infinite; }
+
+  /* Loading */
+  #loading { text-align:center; padding:80px 0; }
+  .spinner { width:38px; height:38px; border-radius:50%; border:1.5px solid rgba(201,169,110,0.15); border-top-color:var(--accent); animation:spin 1.1s linear infinite; margin:0 auto 16px; }
+  .loading-text { font-family:var(--serif); font-style:italic; color:var(--muted); font-size:14px; }
+
+  /* Reveal banner */
+  #reveal-banner { border-radius:20px; padding:30px; text-align:center; margin-bottom:22px; animation:pop 0.5s cubic-bezier(0.16,1,0.3,1) forwards; }
+  .reveal-emoji { font-size:44px; margin-bottom:10px; }
+  .reveal-sub { font-size:9px; letter-spacing:0.25em; text-transform:uppercase; color:var(--muted); margin-bottom:10px; }
+  .reveal-answer { font-family:var(--serif); font-size:42px; font-weight:300; letter-spacing:0.04em; margin-bottom:8px; }
+  .reveal-meta { font-size:11px; color:var(--muted); margin-bottom:6px; }
+  .play-again-btn { margin-top:16px; padding:11px 38px; border-radius:100px; border:none; font-family:var(--serif); font-size:15px; font-weight:600; letter-spacing:0.05em; cursor:pointer; }
+
+  /* Clues */
+  #clues-section { margin-bottom:14px; }
+  .section-label { font-size:9px; letter-spacing:0.25em; text-transform:uppercase; color:var(--muted); margin-bottom:8px; }
+  .clue-chip { display:flex; gap:10px; align-items:flex-start; padding:10px 14px; border-radius:11px; border:1px solid; margin-bottom:5px; transition:all 0.55s ease; }
+  .clue-chip.hidden { background:var(--surface); border-color:var(--border); }
+  .clue-num { font-family:var(--mono); font-size:10px; padding-top:2px; min-width:16px; transition:color 0.5s; }
+  .clue-text { font-size:13px; line-height:1.55; font-style:italic; transition:all 0.6s ease; }
+  .clue-chip.hidden .clue-text { color:transparent; text-shadow:0 0 10px rgba(255,255,255,0.2); filter:blur(7px); font-style:normal; }
+  .clue-chip.hidden .clue-num { color:var(--faint); }
+
+  /* Attributes */
+  #attrs-section { margin-bottom:14px; }
+  #attrs-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .attr-badge { background:var(--surface); border:1px solid; border-radius:9px; padding:8px 12px; transition:all 0.45s ease; }
+  .attr-badge.hidden { opacity:0; transform:scale(0.92); pointer-events:none; }
+  .attr-key { font-size:8px; letter-spacing:0.18em; text-transform:uppercase; margin-bottom:3px; }
+  .attr-val { font-family:var(--serif); font-size:13px; color:rgba(232,228,220,0.65); }
+
+  /* Hints */
+  #hints-section { margin-bottom:14px; }
+  .extra-hint { display:flex; gap:8px; align-items:flex-start; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:9px 13px; margin-bottom:5px; font-size:12px; color:var(--muted); font-style:italic; line-height:1.5; animation:fadeUp 0.4s ease; }
+  #hint-btn { width:100%; background:var(--surface); border:1px dashed rgba(201,169,110,0.3); border-radius:10px; padding:10px; color:var(--accent); font-family:var(--sans); font-size:12px; letter-spacing:0.07em; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:7px; transition:all 0.2s; }
+  #hint-btn:hover { background:var(--accent-glow); }
+  #hint-btn:disabled { opacity:0.35; cursor:default; }
+  .hint-count { opacity:0.4; font-size:10px; }
+
+  /* Guess counter */
+  #guess-counter { margin-bottom:16px; }
+  .counter-row { display:flex; justify-content:space-between; margin-bottom:5px; }
+  .counter-bar-track { height:3px; background:rgba(255,255,255,0.05); border-radius:2px; overflow:hidden; }
+  .counter-bar-fill { height:100%; border-radius:2px; transition:width 0.4s ease,background 0.4s ease; }
+
+  /* Input */
+  #guess-wrap { display:flex; gap:8px; background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:4px 4px 4px 18px; margin-bottom:8px; transition:border-color 0.25s; }
+  #guess-wrap:focus-within { border-color:rgba(201,169,110,0.4); }
+  #guess-input { flex:1; background:transparent; border:none; color:var(--text); font-family:var(--serif); font-size:17px; letter-spacing:0.02em; padding:11px 0; outline:none; }
+  #guess-input::placeholder { color:var(--faint); }
+  #guess-btn { background:transparent; border:none; padding:9px 18px; border-radius:10px; font-family:var(--sans); font-size:12px; font-weight:500; letter-spacing:0.06em; cursor:pointer; transition:all 0.2s; }
+
+  /* Forfeit */
+  #forfeit-btn { width:100%; background:transparent; border:1px solid rgba(248,113,113,0.18); border-radius:10px; padding:9px; color:rgba(248,113,113,0.45); font-family:var(--sans); font-size:11px; letter-spacing:0.07em; cursor:pointer; transition:all 0.2s; }
+  #forfeit-btn:hover { background:rgba(248,113,113,0.07); border-color:rgba(248,113,113,0.38); color:var(--danger); }
+  .forfeit-confirm { display:flex; gap:6px; animation:fadeUp 0.25s ease; }
+  .forfeit-yes { flex:1; background:rgba(248,113,113,0.12); border:1px solid rgba(248,113,113,0.4); color:var(--danger); border-radius:10px; padding:9px; font-family:var(--sans); font-size:12px; cursor:pointer; transition:all 0.2s; }
+  .forfeit-no { flex:1; background:var(--surface); border:1px solid var(--border); color:var(--muted); border-radius:10px; padding:9px; font-family:var(--sans); font-size:12px; cursor:pointer; transition:all 0.2s; }
+
+  /* Guess list */
+  #guess-meta { display:flex; justify-content:space-between; padding:0 2px; margin-bottom:10px; }
+  .guess-meta-text { font-size:11px; color:var(--muted); }
+  #guesses-list { max-height:420px; overflow-y:auto; padding-right:2px; }
+  .guess-row { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px 14px; margin-bottom:7px; opacity:0; transform:translateY(10px); transition:opacity 0.4s ease,transform 0.4s cubic-bezier(0.16,1,0.3,1); }
+  .guess-row.visible { opacity:1; transform:translateY(0); }
+  .guess-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .guess-left { display:flex; align-items:center; gap:10px; }
+  .guess-num { font-family:var(--mono); font-size:10px; color:var(--faint); min-width:18px; }
+  .guess-word { font-family:var(--serif); font-size:18px; }
+  .guess-right { display:flex; align-items:center; gap:10px; }
+  .guess-hint { font-size:11px; font-style:italic; color:var(--muted); }
+  .guess-score { font-family:var(--mono); font-size:15px; font-weight:500; min-width:30px; text-align:right; }
+  .score-bar-track { height:3px; background:rgba(255,255,255,0.05); border-radius:2px; overflow:hidden; }
+  .score-bar-fill { height:100%; border-radius:2px; width:0%; transition:width 1.1s cubic-bezier(0.16,1,0.3,1); }
+  .guess-post-clue { margin-top:9px; display:flex; align-items:flex-start; gap:6px; opacity:0; transform:translateY(4px); transition:all 0.5s ease 0.65s; }
+  .guess-post-clue.visible { opacity:1; transform:translateY(0); }
+  .post-clue-text { font-size:12px; font-style:italic; color:rgba(232,228,220,0.4); line-height:1.4; }
+  #empty-guesses { text-align:center; padding:48px 0; color:var(--faint); font-size:13px; }
+
+  /* Leaderboard */
+  #lb-overlay { display:none; position:fixed; inset:0; background:rgba(7,7,14,0.85); backdrop-filter:blur(8px); z-index:100; justify-content:center; align-items:flex-end; padding:20px; padding-bottom:calc(20px + var(--safe-bottom)); }
+  #lb-overlay.open { display:flex; animation:fadeUp 0.3s ease; }
+  #lb-modal { background:#0e0e1a; border:1px solid rgba(255,255,255,0.09); border-radius:20px; padding:24px; width:100%; max-width:500px; max-height:82vh; overflow-y:auto; }
+  #lb-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+  #lb-title { font-family:var(--serif); font-size:26px; font-weight:300; letter-spacing:0.04em; color:var(--accent); }
+  #lb-close { background:var(--surface); border:1px solid var(--border); color:var(--muted); width:32px; height:32px; border-radius:50%; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.2s; }
+  #lb-close:hover { color:var(--text); }
+  #lb-summary { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:20px; }
+  .lb-stat { background:var(--surface); border:1px solid var(--border); border-radius:11px; padding:11px; text-align:center; }
+  .lb-stat-val { font-family:var(--serif); font-size:22px; color:var(--accent); }
+  .lb-stat-lbl { font-size:8px; letter-spacing:0.18em; text-transform:uppercase; color:var(--muted); margin-top:2px; }
+  #lb-filter { display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
+  .lb-filter-btn { padding:5px 13px; border-radius:100px; border:1px solid var(--border); background:var(--surface); color:var(--muted); font-family:var(--sans); font-size:10px; letter-spacing:0.1em; text-transform:uppercase; cursor:pointer; transition:all 0.18s; }
+  .lb-filter-btn.active { background:var(--accent-glow); border-color:rgba(201,169,110,0.4); color:var(--accent); }
+  #lb-list { display:flex; flex-direction:column; gap:6px; }
+  .lb-row { display:flex; align-items:center; gap:12px; padding:10px 14px; background:var(--surface); border:1px solid var(--border); border-radius:11px; }
+  .lb-rank { font-family:var(--mono); font-size:11px; color:var(--muted); min-width:22px; }
+  .lb-rank.gold{color:#c9a96e} .lb-rank.silver{color:#a0a0b0} .lb-rank.bronze{color:#cd7f32}
+  .lb-info { flex:1; }
+  .lb-answer { font-family:var(--serif); font-size:16px; letter-spacing:0.03em; text-transform:capitalize; }
+  .lb-detail { font-size:10px; color:var(--muted); margin-top:2px; }
+  .lb-score { font-family:var(--mono); font-size:13px; font-weight:500; text-align:right; }
+  .lb-guesses { font-size:10px; color:var(--muted); font-family:var(--mono); text-align:right; margin-top:1px; }
+  #lb-empty { text-align:center; padding:36px 0; color:var(--muted); font-style:italic; font-family:var(--serif); font-size:15px; }
+
+  /* Top nav */
+  #top-nav { position:absolute; top:28px; right:20px; z-index:2; }
+  #lb-open-btn { background:var(--surface); border:1px solid var(--border); color:var(--muted); padding:7px 14px; border-radius:100px; font-family:var(--sans); font-size:11px; letter-spacing:0.1em; cursor:pointer; display:flex; align-items:center; gap:6px; transition:all 0.2s; }
+  #lb-open-btn:hover { border-color:rgba(201,169,110,0.35); color:var(--accent); }
+
+  ::-webkit-scrollbar{width:3px} ::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.07);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- Offline indicator -->
+<div id="offline-bar">📡 You're offline — game works locally</div>
+
+<div id="top-nav">
+  <button id="lb-open-btn" onclick="openLeaderboard()">🏆 History</button>
+</div>
+
+<div id="app">
+  <div id="header">
+    <div class="eyebrow">Guess · Converge · Discover</div>
+    <h1 id="title">Convergence</h1>
+    <div id="cat-badge"></div>
+  </div>
+
+  <!-- PWA install prompt -->
+  <div id="install-banner">
+    <span class="install-icon">📲</span>
+    <div class="install-text"><strong>Install Convergence</strong><br>Add to your home screen for the full app experience.</div>
+    <button id="install-btn" onclick="triggerInstall()">Install</button>
+    <button id="install-dismiss" onclick="dismissInstall()" aria-label="Dismiss">✕</button>
+  </div>
+
+  <div id="stats-bar" style="display:none">
+    <div class="stat-item"><div class="stat-val" id="stat-streak">0</div><div class="stat-lbl">🔥 Streak</div></div>
+    <div class="stat-item"><div class="stat-val" id="stat-wins">0</div><div class="stat-lbl">✓ Solved</div></div>
+    <div class="stat-item"><div class="stat-val" id="stat-avg">—</div><div class="stat-lbl">Avg Guesses</div></div>
+  </div>
+  <div id="screen-idle" class="screen"></div>
+  <div id="screen-loading" class="screen" style="display:none"></div>
+  <div id="screen-playing" class="screen" style="display:none"></div>
+</div>
+
+<div id="lb-overlay" onclick="lbOverlayClick(event)">
+  <div id="lb-modal">
+    <div id="lb-header">
+      <div id="lb-title">Score History</div>
+      <button id="lb-close" onclick="closeLeaderboard()">✕</button>
+    </div>
+    <div id="lb-summary"></div>
+    <div id="lb-filter"></div>
+    <div id="lb-list"></div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════
+//  SERVICE WORKER REGISTRATION
+// ════════════════════════════════════════════════════
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(reg => {
+        console.log('[SW] Registered:', reg.scope);
+        reg.addEventListener('updatefound', () => {
+          const newWorker = reg.installing;
+          newWorker.addEventListener('statechange', () => {
+            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+              // New version available — could show update prompt here
+              console.log('[SW] New version available');
+            }
+          });
+        });
+      })
+      .catch(err => console.log('[SW] Registration failed:', err));
+  });
+}
+
+// ════════════════════════════════════════════════════
+//  OFFLINE / ONLINE DETECTION
+// ════════════════════════════════════════════════════
+function updateOnlineStatus() {
+  const bar = document.getElementById('offline-bar');
+  if (!navigator.onLine) {
+    bar.classList.add('visible');
+  } else {
+    bar.classList.remove('visible');
+  }
+}
+window.addEventListener('online', updateOnlineStatus);
+window.addEventListener('offline', updateOnlineStatus);
+updateOnlineStatus();
+
+// ════════════════════════════════════════════════════
+//  PWA INSTALL PROMPT
+// ════════════════════════════════════════════════════
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const dismissed = localStorage.getItem('cv_install_dismissed');
+  if (!dismissed) {
+    document.getElementById('install-banner').classList.add('visible');
+  }
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  document.getElementById('install-banner').classList.remove('visible');
+  console.log('[PWA] App installed');
+});
+
+function triggerInstall() {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  deferredInstallPrompt.userChoice.then(choice => {
+    if (choice.outcome === 'accepted') {
+      document.getElementById('install-banner').classList.remove('visible');
+    }
+    deferredInstallPrompt = null;
+  });
+}
+
+function dismissInstall() {
+  document.getElementById('install-banner').classList.remove('visible');
+  localStorage.setItem('cv_install_dismissed', '1');
+}
+
+// ════════════════════════════════════════════════════
+//  WORD BANK  — 12 words per category, 144 total
+// ════════════════════════════════════════════════════
+const WORD_BANK = {
+  animal:[
+    {word:"elephant",clues:["The largest land creature carries its whole history in its memory","Its nose is both a hand and a drinking straw","Massive grey gentle giant of the African savannah"],attrs:{habitat:"savannah & forest",diet:"herbivore",weight:"up to 6 tonnes"}},
+    {word:"dolphin",clues:["A mammal that abandoned the land and chose the sea","It navigates by bouncing sound off the world around it","Grey acrobat of the ocean famous for its permanent smile"],attrs:{habitat:"ocean",diet:"fish & squid",type:"mammal"}},
+    {word:"penguin",clues:["A bird that traded its wings for flippers","It dresses formally yet lives in the coldest place on Earth","Black-and-white icon of the frozen south that cannot fly"],attrs:{habitat:"Antarctica",diet:"fish",flight:"cannot fly"}},
+    {word:"giraffe",clues:["To reach the water it must split its front legs wide apart","Patchwork of gold and brown stitched onto the horizon","The tallest animal alive, built to eat leaves no one else can reach"],attrs:{habitat:"savannah",diet:"leaves",height:"up to 6 m"}},
+    {word:"shark",clues:["An apex predator unchanged for 400 million years","Its skin feels like sandpaper if you stroke it the wrong way","Silent ruler of the open blue with rows of replaceable teeth"],attrs:{habitat:"ocean",diet:"carnivore",teeth:"rows, constantly replaced"}},
+    {word:"lion",clues:["The only cat that chooses to live in a family group","Its roar carries eight kilometres across the open grass","Crown-wearing king of the African savannah"],attrs:{habitat:"savannah",diet:"carnivore",group:"pride"}},
+    {word:"octopus",clues:["Eight arms, three hearts, and blood the colour of the sky","A genius that lives alone, solves puzzles, and dies young","Master of disguise — it can vanish into any background"],attrs:{habitat:"ocean",arms:"8",intelligence:"very high"}},
+    {word:"cheetah",clues:["Zero to one hundred kilometres an hour in three seconds","Each spot pattern is as unique as a fingerprint","Built entirely for speed — not for strength or endurance"],attrs:{habitat:"savannah",speed:"120 km/h",diet:"carnivore"}},
+    {word:"gorilla",clues:["Shares 98 percent of our DNA and mostly eats leaves and fruit","A gentle giant that beats its chest as a warning, not a threat","Earth's largest primate, living in mountain and lowland jungle"],attrs:{habitat:"jungle",diet:"herbivore",strength:"10× human"}},
+    {word:"wolf",clues:["It communicates across entire valleys with a single sustained note","Every domestic dog alive today descends from this animal","Pack hunter of cold northern forests and open tundra"],attrs:{habitat:"forest & tundra",diet:"carnivore",group:"pack"}},
+    {word:"crocodile",clues:["Alive since the age of dinosaurs and barely redesigned since","It waits in rivers with only its eyes and nostrils above the surface","The strongest bite force of any animal currently alive on Earth"],attrs:{habitat:"rivers & swamps",diet:"carnivore",lifespan:"up to 70 years"}},
+    {word:"flamingo",clues:["Its famous pink colour comes entirely from what it eats","It sleeps standing upright, balanced on one leg","The only bird that feeds with its head permanently upside-down"],attrs:{habitat:"wetlands",diet:"algae & shrimp",colour:"pink from carotenoids"}},
+  ],
+  food:[
+    {word:"pizza",clues:["A wheel of dough carrying the colours of the Italian flag","It started a civil war about whether pineapple belongs on it","Round, flat, baked hot, and topped with cheese and sauce"],attrs:{origin:"Italy",base:"dough",popular_topping:"mozzarella"}},
+    {word:"sushi",clues:["A Japanese art form consumed in exactly two bites","Vinegared rice dressed in the finest the ocean provides","Cold, precise, delicate — raw or cooked, always beautiful"],attrs:{origin:"Japan",base:"rice",key_ingredient:"fish or vegetables"}},
+    {word:"burger",clues:["America's great handheld meal between two soft pillows of bread","A grilled patty stacked with colourful layers and condiments","The most eaten fast food on the planet, every single day"],attrs:{origin:"USA",base:"bun",main:"ground beef patty"}},
+    {word:"chocolate",clues:["The Aztecs drank it bitter and cold as a sacred ritual","It grows as a pod directly from the trunk of a tree","Sweet brown comfort proven to release endorphins in the brain"],attrs:{origin:"Mesoamerica",source:"cacao beans",types:"dark, milk, white"}},
+    {word:"rice",clues:["Half the world wakes up and eats this for breakfast, lunch, and dinner","A single grain multiplied ten thousand times in a flooded field","The staple food that feeds more human beings than anything else"],attrs:{origin:"Asia",type:"grain",eaters:"3.5 billion daily"}},
+    {word:"bread",clues:["The staff of life baked by every civilisation that ever existed","Water, flour, salt, and time — the oldest alchemy","Every culture on Earth has shaped its own version of this loaf"],attrs:{base:"flour & water",history:"ancient",varieties:"thousands"}},
+    {word:"cheese",clues:["Milk transformed into something new by bacteria and time","France alone makes over three hundred distinct varieties","Aged in caves for years or eaten fresh the same morning it is made"],attrs:{source:"milk",origin:"Middle East",varieties:"thousands"}},
+    {word:"egg",clues:["A perfect sealed system that contains a potential life inside","Breakfast's most versatile performer — boiled, fried, poached, or scrambled","It can be cooked over one hundred different ways"],attrs:{source:"poultry",protein:"high",cook_methods:"boil, fry, poach, scramble"}},
+    {word:"honey",clues:["Made by ten thousand wings working in absolute coordination","The only food discovered in pharaohs' tombs that was still edible","Golden thick sweetness collected from flowers by dancing bees"],attrs:{source:"bees",shelf_life:"indefinite",colour:"golden"}},
+    {word:"cake",clues:["Every birthday demands one with small fires placed on top","Flour, eggs, sugar, and butter baked into pure celebration","Sweet layered creation usually covered in cream or icing"],attrs:{base:"flour, eggs, sugar",occasion:"celebration",varieties:"endless"}},
+    {word:"soup",clues:["The oldest cooked meal — made in pots before pottery was invented","What happens when everything goes into a pot of boiling water","Grandmothers across every culture swear it heals the body"],attrs:{base:"liquid",served:"hot or cold",origin:"ancient"}},
+    {word:"taco",clues:["A small folded shell that holds an entire world of flavour","Mexico's beloved street food, eaten standing at a roadside stall","Corn or flour tortilla filled with meat, salsa, and lime"],attrs:{origin:"Mexico",shell:"corn or flour tortilla",type:"street food"}},
+  ],
+  sport:[
+    {word:"football",clues:["Twenty-two players, one ball, and an entire nation holding its breath","Called the beautiful game and played on every surface imaginable","The World Cup is watched by more humans than any other event"],attrs:{players:"11 per side",ball:"round",world_cup:"every 4 years"}},
+    {word:"basketball",clues:["A peach basket and a bouncing ball invented indoors in winter 1891","Tall athletes launching orange arcs through iron rings on a wooden court","The NBA turned this American invention into a global obsession"],attrs:{players:"5 per side",invented:"1891",equipment:"hoop & ball"}},
+    {word:"tennis",clues:["Love means absolutely nothing in this sport — literally zero","A yellow ball, a painted court, and a net dividing two rivals","Played on grass at Wimbledon, clay in Paris, and hard courts everywhere else"],attrs:{equipment:"racket & ball",scoring:"love, 15, 30, 40",surfaces:"grass, clay, hard"}},
+    {word:"swimming",clues:["The fastest humans through water breathe every three strokes","Chlorine, tiled lanes, and the echo of a natatorium at full speed","Olympic sport with four distinct strokes raced in separate events"],attrs:{strokes:"freestyle, backstroke, breaststroke, butterfly",environment:"pool or open water",equipment:"minimal"}},
+    {word:"boxing",clues:["Two people, a square ring, and padded fists as the only weapons","Called the sweet science of hitting without being hit","One of the oldest sports contested at the ancient Olympic games"],attrs:{equipment:"gloves & ring",rounds:"up to 12",origin:"ancient Greece"}},
+    {word:"cycling",clues:["Two wheels, two legs, and a mountain range to conquer","The Tour de France covers three thousand kilometres in three weeks","The fastest human-powered vehicle on flat ground"],attrs:{equipment:"bicycle",top_race:"Tour de France",type:"endurance"}},
+    {word:"golf",clues:["Eighteen holes, one tiny ball, and enormous patience required","A walk in pleasant countryside interrupted by frustration","Players aim to complete the course using as few strokes as possible"],attrs:{holes:"18",equipment:"clubs & ball",scoring:"fewest strokes wins"}},
+    {word:"rugby",clues:["An oval ball that bounces at angles no one can predict","Players tackle each other with no helmets and no pads","Said to have begun when a schoolboy picked up a football and ran"],attrs:{players:"15 per side",equipment:"oval ball",origin:"England"}},
+    {word:"baseball",clues:["Three strikes and you are out — America's oldest national pastime","A bat, a diamond, and nine innings of chess played at speed","The pitcher and the batter locked in the oldest duel in sport"],attrs:{players:"9 per side",innings:"9",equipment:"bat & ball"}},
+    {word:"volleyball",clues:["Six players per side keeping the ball from ever touching the ground","Serves, spikes, and blocks across a net set two metres high","Played on hardwood indoors or sand on the beach"],attrs:{players:"6 per side",net_height:"2.43 m (men)",surfaces:"indoor or beach"}},
+    {word:"skiing",clues:["Two long planks strapped to feet on a snow-covered mountain","Speed, biting cold air, and the roar of packed powder beneath you","Winter Olympic sport including downhill, slalom, and cross-country"],attrs:{equipment:"skis & poles",surface:"snow",type:"winter sport"}},
+    {word:"wrestling",clues:["Depicted in cave paintings fifteen thousand years old — the oldest sport","Two athletes trying to pin each other to a mat for three seconds","Olympic combat sport with no punches, only throws and holds"],attrs:{origin:"ancient",surface:"mat",styles:"freestyle & Greco-Roman"}},
+  ],
+  movie:[
+    {word:"titanic",clues:["A ship too arrogant to sink became the backdrop for forbidden love","Kate and Leonardo standing at the prow of a doomed vessel","Won eleven Academy Awards in 1998 — the most ever at the time"],attrs:{year:"1997",director:"James Cameron",stars:"DiCaprio, Winslet"}},
+    {word:"avatar",clues:["A paraplegic soldier inhabits a blue alien body on a distant moon","The highest-grossing film of all time — a record it reclaimed twice","Pandora's bioluminescent forests changed how films were made"],attrs:{year:"2009",director:"James Cameron",world:"Pandora"}},
+    {word:"frozen",clues:["Let It Go echoed from every child's bedroom for two full years","Two royal sisters, a snow-covered kingdom, and a naive snowman","Disney's biggest animated hit about the power of sisterly love"],attrs:{year:"2013",studio:"Disney",characters:"Elsa, Anna, Olaf"}},
+    {word:"inception",clues:["Dreams nested inside dreams inside dreams — how many levels deep?","A spinning top that may or may not stop at the end","Nolan's labyrinth of the sleeping mind — a puzzle with no key"],attrs:{year:"2010",director:"Christopher Nolan",concept:"dream within a dream"}},
+    {word:"gladiator",clues:["A Roman general is betrayed, enslaved, and rises to fight in the arena","What we do in life echoes in eternity","Russell Crowe seeking revenge in the Colosseum in 2000"],attrs:{year:"2000",star:"Russell Crowe",setting:"Ancient Rome"}},
+    {word:"parasite",clues:["Two families, one house, and a buried secret that changes everything","The first non-English film to win Best Picture at the Academy Awards","A South Korean masterpiece about class, envy, and deception"],attrs:{year:"2019",director:"Bong Joon-ho",country:"South Korea"}},
+    {word:"joker",clues:["A failed stand-up comedian descends into the chaos of Gotham City","Joaquin Phoenix lost 23 kilograms for this transformation","The origin story of Batman's most iconic and terrifying villain"],attrs:{year:"2019",star:"Joaquin Phoenix",character:"Arthur Fleck"}},
+    {word:"moana",clues:["A Polynesian girl sails beyond the reef her people were forbidden to cross","She must restore the heart of Te Fiti to save her island","Disney's 2016 love letter to Pacific island culture and mythology"],attrs:{year:"2016",studio:"Disney",setting:"Polynesia"}},
+    {word:"interstellar",clues:["A father crosses black holes and wormholes to save his daughter's future","Love is the one force that transcends all dimensions of space and time","Nolan's most emotional film — a science fiction letter to a child"],attrs:{year:"2014",director:"Christopher Nolan",theme:"space, time & love"}},
+    {word:"shrek",clues:["A loveable green ogre who only wants to be left alone in his swamp","Fairy tale characters invade his home and drag him on a quest","DreamWorks' 2001 fairy tale parody that became a cultural milestone"],attrs:{year:"2001",studio:"DreamWorks",character:"green ogre"}},
+    {word:"lion king",clues:["Remember who you are — whispered down from the stars","Simba runs from guilt and grief until the savannah demands he return","Disney's 1994 retelling of Hamlet with lions on an African plain"],attrs:{year:"1994",studio:"Disney",character:"Simba"}},
+    {word:"avengers",clues:["Every superhero in the universe assembled for one impossible mission","Six heroes, one shawarma restaurant, and the fate of New York City","Marvel's 2012 team-up that permanently changed the blockbuster"],attrs:{year:"2012",studio:"Marvel",team:"Iron Man, Thor, Hulk, Cap"}},
+  ],
+  country:[
+    {word:"japan",clues:["Where cherry blossoms fall like pink snow every April","The land of the rising sun, wedged between mountains and the Pacific","Sushi, samurai, sumo wrestling, and the world's fastest train"],attrs:{continent:"Asia",capital:"Tokyo",currency:"Yen"}},
+    {word:"brazil",clues:["The Amazon rainforest covers more than half of its territory","Carnival lights it up and five World Cup trophies adorn its history","The only Portuguese-speaking country in South America"],attrs:{continent:"South America",capital:"Brasília",language:"Portuguese"}},
+    {word:"france",clues:["Where lovers go and the baguette is taken very seriously by law","The Eiffel Tower was considered an eyesore when first erected in 1889","The most visited country on Earth, every single year"],attrs:{continent:"Europe",capital:"Paris",language:"French"}},
+    {word:"australia",clues:["An entire continent that is also a single country","Kangaroos outnumber the human population by roughly two to one","Surrounded entirely by ocean with no land borders at all"],attrs:{continent:"Oceania",capital:"Canberra",population:"26 million"}},
+    {word:"egypt",clues:["Pyramids were built here before the wheel was widely adopted","The Nile gave it life; the desert gave it protection","One of the oldest civilisations on Earth, still inhabited today"],attrs:{continent:"Africa",capital:"Cairo",river:"Nile"}},
+    {word:"india",clues:["Over a billion people and six thousand years of unbroken civilisation","The Taj Mahal, the Ganges, Bollywood, and every spice imaginable","The world's most populous democracy"],attrs:{continent:"Asia",capital:"New Delhi",languages:"hundreds"}},
+    {word:"kenya",clues:["Where a million wildebeest migrate across the Mara River every year","Home of the Maasai warriors and birthplace of the world's best distance runners","East African nation with a capital city sitting exactly on the equator"],attrs:{continent:"Africa",capital:"Nairobi",famous_for:"safaris & athletics"}},
+    {word:"italy",clues:["Shaped like a boot kicking a triangle into the Mediterranean Sea","The Roman Empire, the Renaissance, and pizza all began here","Rome, Venice, Florence — a country that is also a living museum"],attrs:{continent:"Europe",capital:"Rome",language:"Italian"}},
+    {word:"china",clues:["A wall built across it is so long it takes months to walk end to end","The most populous nation and one of the oldest civilisations alive","Invented paper, gunpowder, printing, and the compass"],attrs:{continent:"Asia",capital:"Beijing",population:"1.4 billion"}},
+    {word:"mexico",clues:["Ancient pyramids here predate many of those in Egypt","Tequila, tacos, Day of the Dead, and Frida Kahlo","North American nation wedged between two oceans and two large neighbours"],attrs:{continent:"North America",capital:"Mexico City",language:"Spanish"}},
+    {word:"nigeria",clues:["The most populous country on the African continent with 220 million people","Nollywood produces more films each year than Hollywood","A nation of over 500 languages and immense cultural energy"],attrs:{continent:"Africa",capital:"Abuja",population:"220 million"}},
+    {word:"iceland",clues:["Volcanoes rumble beneath glaciers and northern lights ripple overhead","No army, the most books published per person, and geothermal energy everywhere","Named to confuse — the cold empty one was given the warm green name"],attrs:{continent:"Europe",capital:"Reykjavik",known_for:"volcanoes, geysers, aurora"}},
+  ],
+  person:[
+    {word:"einstein",clues:["He failed his first university entrance examination","E equals mc squared — four characters that rewrote reality","The most recognisable scientist in history, with famously wild hair"],attrs:{born:"1879",field:"Physics",nationality:"German-American"}},
+    {word:"beyonce",clues:["From Destiny's Child teenager to the undisputed queen of pop","Lemonade, Renaissance, Formation — each album a cultural reckoning","Texas-born artist who became the most awarded Grammy winner ever"],attrs:{born:"1981",origin:"Houston, USA",genre:"R&B & pop"}},
+    {word:"ronaldo",clues:["Scored more than 800 professional goals — a record no one has matched","From a small Atlantic island to the biggest stadiums on the planet","CR7 — his shirt number became his permanent global identity"],attrs:{born:"1985",nationality:"Portuguese",position:"forward"}},
+    {word:"shakespeare",clues:["He invented over 1,700 words that we still use every day","To be or not to be — the most famous question never quite answered","Wrote 37 plays and 154 sonnets in a wooden theatre in Elizabethan London"],attrs:{born:"1564",nationality:"English",works:"37 plays, 154 sonnets"}},
+    {word:"cleopatra",clues:["The last pharaoh of Egypt — and she spoke nine languages fluently","She allied herself with the two most powerful men in Rome to save her kingdom","Not ethnically Egyptian — she was of Greek Macedonian descent"],attrs:{reign:"51–30 BC",dynasty:"Ptolemaic",languages:"9"}},
+    {word:"obama",clues:["A community organiser from Chicago who changed the course of history","The 44th president of the United States — the first of his heritage","Yes We Can became the motto of a generation in November 2008"],attrs:{born:"1961",role:"44th US President",party:"Democrat"}},
+    {word:"tesla",clues:["He gave the world alternating current and is why your home has electricity","His rival stole credit and he died alone — then history corrected the record","The electric car brand that bears his name was founded a century after his birth"],attrs:{born:"1856",field:"Electrical engineering",nationality:"Serbian-American"}},
+    {word:"gandhi",clues:["He defeated one of history's greatest empires without firing a single shot","A long walk to the sea with a handful of salt changed everything","Father of a nation, always dressed in a simple white loincloth"],attrs:{born:"1869",nationality:"Indian",method:"nonviolent resistance"}},
+    {word:"newton",clues:["An apple falling from a tree sparked the law that governs all motion","He invented calculus and the laws of motion during a single plague year","His book Principia Mathematica is arguably the most important science text ever written"],attrs:{born:"1643",field:"Physics & Mathematics",nationality:"English"}},
+    {word:"mandela",clues:["Twenty-seven years in a prison cell and he walked out without bitterness","From prisoner number 46664 to the first democratically elected president of his country","Long Walk to Freedom — both his autobiography and the story of his life"],attrs:{born:"1918",nationality:"South African",president:"1994–1999"}},
+    {word:"davinci",clues:["He painted a woman whose smile has mystified the world for five centuries","Left-handed and writing backwards in mirror script — his notebooks are codes","Painter, sculptor, architect, engineer, musician, and scientist — all one man"],attrs:{born:"1452",nationality:"Italian",masterwork:"Mona Lisa"}},
+    {word:"messi",clues:["Doctors warned he might never grow tall enough to play professional football","Eight Ballon d'Or awards — more than any other player in the history of the game","From Rosario to Barcelona to finally lifting the World Cup for Argentina"],attrs:{born:"1987",nationality:"Argentine",position:"forward"}},
+  ],
+  color:[
+    {word:"crimson",clues:["Deeper and darker than red — the colour of dried blood on old cloth","Harvard University's official colour and the shade of a sun kissing the horizon","Warmer than maroon, more intense than scarlet — a rich, heavy red"],attrs:{type:"deep red",hex:"#DC143C",associations:"passion, danger, power"}},
+    {word:"turquoise",clues:["Named after a gemstone mined in ancient Persia and traded across empires","The exact colour of shallow tropical water seen from above","Perfectly between blue and green — like the Caribbean on a cloudless day"],attrs:{type:"blue-green",origin:"Persian gemstone",associations:"sea & sky"}},
+    {word:"gold",clues:["The colour of the noon sun and every champion's medal","Kings built entire rooms in this metallic shade to project absolute power","Richer and warmer than yellow — the colour of wheat fields and autumn"],attrs:{type:"metallic yellow",element:"Au",associations:"wealth, victory, royalty"}},
+    {word:"indigo",clues:["The sixth arc of the rainbow, wedged between blue and violet","Named after a plant from India whose leaves were used to dye fabric for millennia","The original colour of denim — the ink behind every pair of blue jeans"],attrs:{type:"blue-violet",source:"Indigofera plant",rainbow:"6th band"}},
+    {word:"emerald",clues:["The green of a gemstone formed under enormous pressure deep underground","The national colour of Ireland and the name of the Wizard of Oz's city","Richer and more saturated than ordinary green — jewel-like and luminous"],attrs:{type:"deep green",gemstone:"beryl",associations:"Ireland, wealth, life"}},
+    {word:"magenta",clues:["Named after a bloody battle in northern Italy in 1859","One of only four colours in every printer cartridge worldwide","Sits between red and purple — has no single wavelength of its own in light"],attrs:{type:"pink-purple",printing:"CMYK",named_after:"Battle of Magenta, 1859"}},
+    {word:"amber",clues:["The colour of fossilised tree sap containing insects frozen in time","The traffic light colour that means prepare — neither go nor stop","Warm orange-yellow — the colour of old photographs and whisky in a glass"],attrs:{type:"orange-yellow",origin:"fossilised resin",traffic:"caution"}},
+    {word:"ivory",clues:["The off-white of elephant tusks and the white keys of a grand piano","Warmer and creamier than pure white — the colour of aged paper and silk","Softer than white — preferred in luxury wedding gowns and fine ceramics"],attrs:{type:"off-white",origin:"elephant tusk",associations:"elegance, luxury"}},
+    {word:"violet",clues:["The last and shortest wavelength of colour visible to the human eye","The seventh and final arc of the rainbow — past blue, almost gone","Ancient languages had no specific word for this colour — it was too recent a concept"],attrs:{type:"purple-blue",rainbow:"7th band",wavelength:"380–450 nm"}},
+    {word:"scarlet",clues:["The colour worn by British soldiers for centuries and by Catholic cardinals","Hester Prynne was condemned to wear a letter of this colour in a famous novel","Brighter than crimson, slightly more orange — an urgent, alarming red"],attrs:{type:"bright red",associations:"danger, guilt, urgency",book:"The Scarlet Letter"}},
+    {word:"coral",clues:["Named after the ocean organism that builds entire living reefs","A warm pink-orange that glows like a tropical sunset from the water","Pantone declared it the colour of the year in 2019"],attrs:{type:"pink-orange",named_after:"coral reef",pantone_year:"2019"}},
+    {word:"silver",clues:["The colour of the moon in its fullness and of second-place medals","Metallic, cool, reflective — the colour of mirrors and still water","Between white and grey, with a shine that feels expensive"],attrs:{type:"metallic grey",element:"Ag",associations:"moon, second place, mirrors"}},
+  ],
+  body:[
+    {word:"heart",clues:["Beats one hundred thousand times a day without ever being asked","Ancient Egyptians believed all thought and feeling originated here — not the brain","A fist-sized pump that has never once taken a break in your lifetime"],attrs:{beats_per_day:"~100,000",weight:"~300 g",function:"pumps blood"}},
+    {word:"brain",clues:["Uses a fifth of all the body's energy despite being only two percent of its mass","Contains eighty-six billion neurons connected by a hundred trillion synapses","The organ that is reading, processing, and understanding these words right now"],attrs:{weight:"~1.4 kg",neurons:"86 billion",energy:"20% of body total"}},
+    {word:"liver",clues:["The only organ in the human body that can fully regrow itself","Performs over five hundred known chemical functions simultaneously","The body's internal factory — it filters, produces, detoxifies, and stores"],attrs:{functions:"500+",weight:"~1.5 kg",unique:"can regenerate"}},
+    {word:"lungs",clues:["Two pink sponges that expand and collapse twenty thousand times every day","The only organs in the human body capable of floating in water","Where the air you breathe becomes the oxygen your blood carries everywhere"],attrs:{breaths_per_day:"~20,000",count:"2",function:"gas exchange"}},
+    {word:"spine",clues:["Thirty-three bones stacked in a gentle S-curve holding the whole body upright","The great highway of the nervous system, running from skull to pelvis","Without it, the body could neither stand, walk, nor feel anything below the neck"],attrs:{bones:"33 vertebrae",function:"support & nerves",shape:"S-curve"}},
+    {word:"skin",clues:["The largest organ of the body — laid flat it covers two square metres","Completely replaces every single one of its cells approximately once a month","The barrier that keeps the outside world out and keeps everything inside in"],attrs:{area:"~2 m²",weight:"3–4 kg",renewal:"every 4 weeks"}},
+    {word:"tongue",clues:["The only muscle in the human body that is fixed at just one end","It detects five distinct flavours and possibly a sixth not yet fully confirmed","Used simultaneously for tasting, speaking, and swallowing — always multitasking"],attrs:{taste_types:"5 (sweet, sour, salty, bitter, umami)",function:"taste, speech, swallowing",type:"muscle"}},
+    {word:"kidney",clues:["Filters two hundred litres of blood every single day, keeping only what is needed","A bean-shaped organ humans possess two of — yet can live normally with only one","Maintains the body's perfect salt and fluid balance without ever being instructed"],attrs:{count:"2",daily_filter:"200 litres",shape:"bean-shaped"}},
+    {word:"eye",clues:["Can distinguish between ten million subtly different colours","The fastest muscle in the entire body controls its rapid movements","A living lens that focuses light onto a screen of cells at the very back"],attrs:{colours:"10 million",fastest_muscle:"yes (lateral rectus)",function:"vision"}},
+    {word:"bone",clues:["Harder than reinforced concrete yet light enough for birds to fly with","Adults have two hundred and six of them — newborn babies have two hundred and seventy","Living tissue that completely rebuilds itself once every ten years"],attrs:{count:"206 in adults",function:"structure & protection",composition:"collagen & calcium"}},
+    {word:"blood",clues:["Five litres of it complete a full circuit of the body every single minute","Contains millions of cells so small that twenty-five thousand fit in a single drop","The red river that delivers oxygen and removes waste from every cell in the body"],attrs:{volume:"~5 litres",cells:"red, white, platelets",function:"oxygen transport"}},
+    {word:"ear",clues:["The smallest bone in the entire human body is hidden deep inside here","It never stops working — continues listening and maintaining balance even during sleep","Translates vibrations in air into electrical signals that the brain interprets as sound"],attrs:{smallest_bone:"stirrup (stapes)",function:"hearing & balance",works:"even during sleep"}},
+  ],
+  vehicle:[
+    {word:"helicopter",clues:["It can hover perfectly still, fly sideways, and land with no runway needed","The spinning blade above is simultaneously its wing and its engine","Presidents, rescue teams, and film crews all rely on this to skip traffic forever"],attrs:{takeoff:"vertical",rotor:"main & tail",uses:"rescue, military, transport"}},
+    {word:"submarine",clues:["A steel vessel shaped like a cigar that breathes compressed air beneath the waves","It can remain completely submerged for months without ever surfacing","Silent and invisible, hunting or hiding in the absolute darkness of the deep ocean"],attrs:{environment:"underwater",depth:"up to 600 m",propulsion:"nuclear or diesel"}},
+    {word:"bicycle",clues:["Two wheels, two legs, zero emissions, maximum freedom","Designed in 1817 and barely changed in two centuries of refinement","More of these exist on Earth today than cars do"],attrs:{invented:"1817",power:"human pedalling",wheels:"2"}},
+    {word:"train",clues:["Iron rails stretching across continents with a distant whistle in the cold air","The backbone of the Industrial Revolution and every morning commute since","From wood-burning steam engines to magnetic levitation at six hundred kilometres an hour"],attrs:{track:"fixed rails",first_steam:"1804",fastest:"maglev 600 km/h"}},
+    {word:"airplane",clues:["The Wright brothers held it in the air for twelve seconds in 1903","It defies gravity by pushing enormous quantities of air downward with curved wings","Connects cities in hours that once required months at sea"],attrs:{first_flight:"1903 (Wright brothers)",lift:"wings",cruising_speed:"~900 km/h"}},
+    {word:"rocket",clues:["The only machine that operates more efficiently in the total absence of air","Escapes Earth's gravity by burning tonnes of fuel in just a few violent minutes","The sole vehicle humanity has ever used to leave the surface of this planet"],attrs:{environment:"space",speed:"~28,000 km/h to orbit",propulsion:"combustion"}},
+    {word:"motorcycle",clues:["Two wheels, one engine, and the wind replacing every wall around you","From a Harley thundering on a highway to a scooter weaving through city traffic","The thrill of a car with none of its protection — and twice the freedom"],attrs:{wheels:"2",engine:"yes",types:"cruiser, sport, scooter"}},
+    {word:"ship",clues:["The largest moving objects human beings have ever constructed","Humans crossed oceans in wooden versions of this before maps existed","Carries ninety percent of all global trade across the world's seas"],attrs:{environment:"water",global_trade:"90%",types:"cargo, cruise, tanker"}},
+    {word:"tractor",clues:["The loud, slow, wide machine that replaced the horse on every farm","Every child on a country road has watched one with complete fascination","Without this machine, modern agriculture as we know it cannot exist"],attrs:{use:"agriculture",speed:"slow",function:"pulling & powering farm tools"}},
+    {word:"ambulance",clues:["White and red with urgent lights and a siren that clears the road","It carries the hospital to the patient before the patient reaches the hospital","Every second of delay in its arrival can mean the difference between outcomes"],attrs:{purpose:"emergency medical",markings:"red cross",equipment:"stretcher & first aid"}},
+    {word:"canoe",clues:["Indigenous peoples across the world perfected this craft thousands of years ago","One of the oldest watercraft still used in its original form today","Glide silently across a still lake or fight a rushing river with a single paddle"],attrs:{power:"paddle",water:"rivers & lakes",origin:"indigenous cultures worldwide"}},
+    {word:"skateboard",clues:["A wooden deck on four small wheels, born in California's surf culture","Grinding rails, jumping stairs, and carving concrete became its art forms","Became an Olympic sport for the first time at the Tokyo Games in 2021"],attrs:{wheels:"4",origin:"1950s California",olympic:"since Tokyo 2021"}},
+  ],
+  job:[
+    {word:"surgeon",clues:["Steady hands, a sharp blade, and someone's open life in the balance","Years of training lead to operations that last through the entire night","The doctor who heals by cutting — carefully, precisely, and irreversibly"],attrs:{education:"10+ years",workplace:"operating theatre",tool:"scalpel"}},
+    {word:"architect",clues:["They design the entire building before a single brick is ever placed","Half artist, half structural engineer, half dreamer of spaces","From a pencil sketch on paper to a skyline of concrete and glass"],attrs:{education:"5+ years",tool:"CAD software & blueprints",output:"buildings & structures"}},
+    {word:"astronaut",clues:["One of the few thousand humans in all of history to leave Earth's atmosphere","Trained for years in underwater tanks simulating weightlessness in space","The job title that every child puts first on the form that asks what they want to be"],attrs:{employer:"NASA, ESA, etc.",training:"years",workplace:"space station or spacecraft"}},
+    {word:"chef",clues:["Commands a kitchen like a general commands soldiers — with absolute authority","Creates from heat, flavour, instinct, and enormous pressure every single service","The tall white hat and spotless white coat are the unmistakable uniform of this craft"],attrs:{workplace:"professional kitchen",uniform:"chef's whites & toque",skill:"cooking"}},
+    {word:"pilot",clues:["Responsible for three hundred lives at thirty-five thousand feet above the clouds","Hundreds of hours of flight training before ever carrying a single paying passenger","Sits in the left seat or right seat of a cockpit and flies you safely home"],attrs:{license:"ATPL",altitude:"~35,000 ft",training:"1500+ hours"}},
+    {word:"firefighter",clues:["Runs toward the flames that every other living creature runs away from","Breathing apparatus, hydraulic ladders, and absolute courage under impossible heat","Rescues people and animals from fire, floods, and every kind of disaster"],attrs:{tools:"hose, ladder, breathing apparatus",vehicle:"fire truck",risk:"very high"}},
+    {word:"teacher",clues:["Shapes thirty young minds every day for thirty years — impact beyond calculation","Every doctor, engineer, and artist alive was once taught by one of these","Armed only with patience, markers, and a genuine love of learning"],attrs:{environment:"classroom",impact:"shapes entire future generations",tools:"textbooks & boards"}},
+    {word:"lawyer",clues:["Words are simultaneously their weapon, their shield, and their entire livelihood","Spent years reading arguments written by everyone who came before them","Defends, prosecutes, and advises — always operating within the boundaries of the law"],attrs:{education:"law degree + bar exam",workplace:"courtroom & office",tool:"case law & argument"}},
+    {word:"farmer",clues:["Wakes before sunrise every single day to feed everyone who sleeps in","Works the soil, tends the animals, and watches the sky anxiously for rain","The oldest profession in human history — without this job, no other job is possible"],attrs:{workplace:"fields & farms",product:"food",history:"oldest profession"}},
+    {word:"nurse",clues:["Spends more time with patients than any doctor ever does","Provides the constant, unglamorous care between the dramatic crisis moments","Florence Nightingale defined this entire profession with a lamp, a ledger, and determination"],attrs:{workplace:"hospital & community",contact:"most patient time",pioneer:"Florence Nightingale"}},
+    {word:"journalist",clues:["Chases truth across dangerous places and publishes before anyone else does","A notebook, a camera, and a source who must never be named","The fourth estate — democracy's watchdog, holding power to account daily"],attrs:{output:"news & articles",tools:"camera, notebook, sources",role:"inform the public"}},
+    {word:"engineer",clues:["Solves problems that do not yet have answers using maths and imagination","Bridges, circuits, code, engines — all conceived and made real by this mind","The creative scientist who makes things that actually work in the physical world"],attrs:{types:"civil, electrical, mechanical, software",tool:"maths & design",output:"systems & structures"}},
+  ],
+  music:[
+    {word:"guitar",clues:["Six strings stretched over a resonant hollow wooden body","From flamenco in Andalusia to blues in Mississippi delta — one instrument, every genre","The single most widely played musical instrument in the entire world"],attrs:{strings:"6 (standard)",types:"acoustic & electric",origin:"Spain"}},
+    {word:"piano",clues:["Eighty-eight keys spanning seven full octaves of black and white","Every note struck by felt hammers hitting strings hidden inside the body","From Beethoven's concertos to a jazz bar at closing time — always the anchor"],attrs:{keys:"88",type:"percussion-string hybrid",range:"7+ octaves"}},
+    {word:"drums",clues:["The heartbeat of every band — felt deep in the chest before it is heard","Ancient humans stretched animal skin over hollow wood and the first beat began","The player sits at the back and holds every other instrument together"],attrs:{function:"rhythm & timekeeping",types:"kit, bass, snare",origin:"ancient"}},
+    {word:"jazz",clues:["Born in New Orleans where African rhythm met European harmony at midnight","Improvisation is its very soul — no two performances are ever the same","Miles Davis, Coltrane, Ella Fitzgerald — a holy trinity of American music"],attrs:{origin:"New Orleans, USA",era:"late 19th century",key_feature:"improvisation"}},
+    {word:"violin",clues:["Four strings drawn by a bow of horsehair across gut or steel","The soprano voice of the orchestra — always the lead, always the most exposed","From a Stradivarius worth millions to a child's battered beginner model"],attrs:{strings:"4",bow:"horsehair on wood",family:"string"}},
+    {word:"opera",clues:["An enormous drama told entirely through song with a full orchestra below","The soprano holds a single note longer than seems physically possible for a human","Italian for work — it is indeed an overwhelming, emotional, massive work"],attrs:{origin:"Italy, 16th century",language:"often Italian",voices:"soprano, tenor, bass"}},
+    {word:"hip hop",clues:["Born in a Bronx park in 1973 from a DJ extending a drum break indefinitely","Four pillars: rapping, DJing, breakdancing, and graffiti art","The most-streamed genre of music on every platform in the world today"],attrs:{origin:"Bronx, New York, 1973",elements:"rap, DJ, breakdance, graffiti",pioneer:"DJ Kool Herc"}},
+    {word:"reggae",clues:["The rhythms of Jamaica that carried peace and resistance around the planet","Bob Marley took this island sound and made it the music of the entire world","That distinctive offbeat guitar strum and the bass that moves through your whole chest"],attrs:{origin:"Jamaica",pioneer:"Bob Marley",era:"1960s"}},
+    {word:"trumpet",clues:["Miles Davis made this brass instrument whisper secrets and scream truths in equal measure","Three valves and a mouthpiece pressed to vibrating lips","The herald of kings, the call of armies, and the voice of jazz at midnight"],attrs:{family:"brass",valves:"3",famous_players:"Miles Davis, Louis Armstrong"}},
+    {word:"flute",clues:["Air blown across a small hole transforms directly into music — pure and simple","The oldest known musical instrument — a bone flute is forty-three thousand years old","Piccolo's larger cousin and the silver-voiced leader of the woodwind section"],attrs:{family:"woodwind",material:"silver or wood",oldest_known:"43,000 years old"}},
+    {word:"classical",clues:["Beethoven went completely deaf and still composed his greatest symphony afterward","Eighty musicians playing from a single conductor's barely perceptible gestures","Bach, Mozart, Beethoven — three names that define centuries of organised sound"],attrs:{era:"~1600–1900",instruments:"full orchestra",key_composers:"Bach, Mozart, Beethoven"}},
+    {word:"bass",clues:["Often felt rather than consciously heard — the low pulse under absolutely everything","Remove it from any song and the entire structure collapses immediately","James Jamerson played it uncredited on almost every Motown hit ever recorded"],attrs:{strings:"4",role:"low-frequency foundation",genre:"all genres"}},
+  ],
+  fruit:[
+    {word:"mango",clues:["Called the king of fruits and cultivated in India for over four thousand years","Bright orange flesh inside a red or green skin surrounding one enormous flat seed","The national fruit of India, Pakistan, and the Philippines simultaneously"],attrs:{origin:"South Asia",flesh:"orange",season:"summer"}},
+    {word:"pineapple",clues:["Europeans spent two centuries trying to grow one after first tasting it in 1493","A crown of stiff spiky leaves sits atop a scaly golden armoured body","Contains an enzyme that very slowly begins digesting your tongue while you eat it"],attrs:{origin:"South America",enzyme:"bromelain",shape:"oval with leafy crown"}},
+    {word:"watermelon",clues:["Ninety-two percent of its weight is simply cold refreshing water","A huge green shell concealing brilliant red flesh dotted with black seeds","Originally cultivated across Africa five thousand years ago as a water source"],attrs:{origin:"Africa",water_content:"92%",season:"summer"}},
+    {word:"strawberry",clues:["The only fruit in the world that wears all its seeds on the outside of its skin","Heart-shaped red berry that scents an entire summer market from thirty metres away","Botanically speaking, it is not technically a berry at all — yet no one minds"],attrs:{seeds:"on the outside surface",shape:"heart-shaped",colour:"red"}},
+    {word:"grape",clues:["Fermented into wine, dried into raisins, or eaten fresh in clusters from a vine","Small and round, hanging in bunches from woody climbing plants","The most widely planted fruit crop in the entire world by total area"],attrs:{uses:"fresh, wine, raisins",grows:"on climbing vines",wine:"fermented product"}},
+    {word:"avocado",clues:["Creamy yellow-green flesh inside a dark bumpy skin surrounding one large stone","The Aztecs considered it a fertility symbol — its shape made that obvious to them","Technically a large berry with one seed, despite living on toast like a vegetable"],attrs:{origin:"Mexico",type:"large berry (botanically)",fat:"healthy monounsaturated"}},
+    {word:"coconut",clues:["Floats across open ocean for months to colonise entirely new islands naturally","Water to drink, flesh to eat, oil to cook with, and a shell for everything else","The tree of life in tropical cultures — every single part of it has a known use"],attrs:{origin:"coastal tropics",uses:"water, flesh, oil, shell, fibre",type:"drupe"}},
+    {word:"lemon",clues:["Too aggressively sour to eat raw but essential to nearly every cuisine on Earth","Oval, bright yellow, and acidic enough to clean tarnished metal","Life reportedly gives you these — the instruction is to make a popular cold drink"],attrs:{taste:"sour",acid:"citric acid",colour:"yellow"}},
+    {word:"pomegranate",clues:["Over six hundred jewel-red seeds arranged in a perfect matrix inside a leather skin","A symbol of fertility and abundance in ancient cultures from Greece to Persia and beyond","Columbus called it the fruit of angels when he first tasted it in the Caribbean"],attrs:{seeds:"600+",origin:"Iran & Afghanistan",symbol:"fertility & abundance"}},
+    {word:"cherry",clues:["Always arrives in pairs on a single shared stem and stains everything it touches","Japan celebrates the blooming of its tree with a national spring festival every year","Small, round, dangling — and the cocktail glass always wears one as a tiny hat"],attrs:{colour:"red or dark purple",japan:"sakura / cherry blossom festival",type:"drupe"}},
+    {word:"kiwi",clues:["Brown and furry on the outside concealing a vivid green interior with a white star","Named after a flightless New Zealand bird with surprisingly similar colouring","Gram for gram, contains more vitamin C than an orange"],attrs:{origin:"China (Chinese gooseberry)",named_after:"kiwi bird of New Zealand",vitamin_c:"higher than orange per gram"}},
+    {word:"papaya",clues:["Columbus encountered it and declared it the fruit of the angels immediately","Bright orange flesh inside a smooth yellow-green skin with black seeds in the centre","A large tropical tree fruit that grows in warm climates and ripens year-round"],attrs:{origin:"Central America",flesh:"orange",seeds:"black, edible"}},
+  ],
+};
+
+// ════════════════════════════════════════════════
+//  LOCAL SCORING ENGINE
+// ════════════════════════════════════════════════
+const SYNONYMS = {
+  football:["soccer"],soccer:["football"],
+  airplane:["plane","aeroplane","aircraft"],plane:["airplane","aircraft"],aeroplane:["airplane","plane"],
+  car:["automobile","auto"],automobile:["car"],
+  motorbike:["motorcycle"],motorcycle:["motorbike","bike"],
+  "ice cream":["icecream","gelato"],icecream:["ice cream"],
+  "hip hop":["hiphop","rap","hip-hop"],hiphop:["hip hop","rap"],rap:["hip hop","hiphop"],
+  "lion king":["lionking","the lion king"],
+  davinci:["da vinci","leonardo da vinci","leonardo"],
+  colour:["color"],color:["colour"],
+  grey:["gray"],gray:["grey"],
+};
+
+function levenshtein(a,b){
+  const m=a.length,n=b.length;
+  const d=Array.from({length:m+1},(_,i)=>Array.from({length:n+1},(_,j)=>i===0?j:j===0?i:0));
+  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++)
+    d[i][j]=a[i-1]===b[j-1]?d[i-1][j-1]:1+Math.min(d[i-1][j],d[i][j-1],d[i-1][j-1]);
+  return d[m][n];
+}
+
+function scoreGuess(guess,answer){
+  guess=guess.toLowerCase().trim();
+  answer=answer.toLowerCase().trim();
+  if(guess===answer) return 100;
+  if((SYNONYMS[answer]||[]).includes(guess)) return 95;
+  if((SYNONYMS[guess]||[]).includes(answer)) return 95;
+  if(answer.includes(guess)&&guess.length>=3) return Math.min(Math.round(65+(guess.length/answer.length)*25),92);
+  if(guess.includes(answer)&&answer.length>=3) return Math.min(Math.round(65+(answer.length/guess.length)*25),92);
+  const dist=levenshtein(guess,answer);
+  const maxL=Math.max(guess.length,answer.length);
+  const sim=1-dist/maxL;
+  if(sim>=0.85) return Math.round(75+sim*18);
+  if(sim>=0.65) return Math.round(50+sim*32);
+  if(sim>=0.40) return Math.round(28+sim*38);
+  const setA=new Set(guess),setB=new Set(answer);
+  const shared=[...setA].filter(c=>setB.has(c)).length;
+  const letterRatio=shared/Math.max(setA.size,setB.size);
+  const firstBonus=guess[0]===answer[0]?12:0;
+  return Math.min(Math.round(letterRatio*38+firstBonus),48);
+}
+
+function scoreHint(s){
+  if(s===100) return "🎯 nailed it!";
+  if(s>=88)  return "scorching hot";
+  if(s>=72)  return "very warm";
+  if(s>=55)  return "getting warmer";
+  if(s>=38)  return "lukewarm";
+  if(s>=22)  return "cold trail";
+  return "ice cold";
+}
+
+function buildPostClue(guess,answer){
+  const aL=answer.length, gL=guess.length;
+  const firstMatch=guess[0]===answer[0];
+  if(firstMatch&&aL===gL) return `Correct first letter and length — you're very close.`;
+  if(firstMatch) return `First letter is right! The answer has ${aL} letter${aL!==1?"s":""}.`;
+  if(aL===gL) return `Same number of letters (${aL}) — but a completely different word.`;
+  if(aL<gL) return `Think shorter — the answer is ${aL} letters.`;
+  return `Think longer — the answer has ${aL} letters.`;
+}
+
+// ════════════════════════════════════════════════
+//  DATAMUSE HINTS
+// ════════════════════════════════════════════════
+async function fetchDatamuseHint(word,used){
+  try{
+    const [ml,def]=await Promise.all([
+      fetch(`https://api.datamuse.com/words?ml=${encodeURIComponent(word)}&max=6`).then(r=>r.json()),
+      fetch(`https://api.datamuse.com/words?sp=${encodeURIComponent(word)}&md=d&max=1`).then(r=>r.json()),
+    ]);
+    const hints=[];
+    if(def[0]?.defs?.length){
+      const d=def[0].defs[0].replace(/^[a-z]\t/,"");
+      hints.push(`By definition: ${d.charAt(0).toUpperCase()+d.slice(1)}.`);
+    }
+    const related=(ml||[]).map(w=>w.word).filter(w=>w!==word).slice(0,4);
+    if(related.length>=2) hints.push(`Closely related concepts: ${related.join(", ")}.`);
+    const fresh=hints.filter(h=>!used.includes(h));
+    return fresh[0]||hints[0]||null;
+  }catch(e){ return null; }
+}
+
+// ════════════════════════════════════════════════
+//  CONFIG
+// ════════════════════════════════════════════════
+const CATEGORIES=[
+  {id:"animal", label:"Animal",    icon:"🐾",color:"#34d399"},
+  {id:"food",   label:"Food",      icon:"🍕",color:"#fb923c"},
+  {id:"sport",  label:"Sport",     icon:"⚽",color:"#38bdf8"},
+  {id:"movie",  label:"Movie",     icon:"🎬",color:"#f472b6"},
+  {id:"country",label:"Country",   icon:"🌍",color:"#4ade80"},
+  {id:"person", label:"Person",    icon:"🧑",color:"#c084fc"},
+  {id:"color",  label:"Color",     icon:"🎨",color:"#fb7185"},
+  {id:"body",   label:"Body Part", icon:"🫀",color:"#f43f5e"},
+  {id:"vehicle",label:"Vehicle",   icon:"🚗",color:"#facc15"},
+  {id:"job",    label:"Job",       icon:"💼",color:"#a78bfa"},
+  {id:"music",  label:"Music",     icon:"🎵",color:"#e879f9"},
+  {id:"fruit",  label:"Fruit",     icon:"🍎",color:"#f87171"},
+];
+const DIFFICULTY={
+  easy:{label:"Easy",maxGuesses:10,hints:3,clueReveal:[1,3,5],attrReveal:2},
+  hard:{label:"Hard",maxGuesses:6, hints:1,clueReveal:[2,4,6],attrReveal:3},
+};
+
+// ════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════
+let S={
+  phase:"idle",selectedCat:"animal",difficulty:"easy",
+  answer:"",category:"",introClues:[],attributes:{},
+  revealedClues:0,revealedAttrs:[],guesses:[],
+  hintsUsed:0,extraHints:[],bestScore:0,endReason:null,
+  showForfeit:false,isGuessing:false,isFetchingHint:false,
+  usedWords:{},
+};
+let history=JSON.parse(localStorage.getItem("cv_history")||"[]");
+let streak=parseInt(localStorage.getItem("cv_streak")||"0");
+let totalWins=parseInt(localStorage.getItem("cv_wins")||"0");
+
+// ════════════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════════════
+const el=id=>document.getElementById(id);
+const cat=id=>CATEGORIES.find(c=>c.id===id)||CATEGORIES[0];
+const diff=()=>DIFFICULTY[S.difficulty];
+function scoreColor(s){return s>=88?"#34d399":s>=65?"#facc15":s>=40?"#fb923c":"#f87171";}
+
+function pickWord(catId){
+  const pool=WORD_BANK[catId]||[];
+  S.usedWords[catId]=S.usedWords[catId]||[];
+  let avail=pool.filter(w=>!S.usedWords[catId].includes(w.word));
+  if(!avail.length){S.usedWords[catId]=[];avail=pool;}
+  const pick=avail[Math.floor(Math.random()*avail.length)];
+  S.usedWords[catId].push(pick.word);
+  return pick;
+}
+function savePersist(){localStorage.setItem("cv_history",JSON.stringify(history));localStorage.setItem("cv_streak",streak);localStorage.setItem("cv_wins",totalWins);}
+
+// ════════════════════════════════════════════════
+//  STATS BAR
+// ════════════════════════════════════════════════
+function renderStats(){
+  const wins=history.filter(h=>h.won);
+  const avg=wins.length?(wins.reduce((a,h)=>a+h.guessCount,0)/wins.length).toFixed(1):"—";
+  if(streak>0||totalWins>0) el("stats-bar").style.display="flex";
+  el("stat-streak").textContent="🔥 "+streak;
+  el("stat-wins").textContent=totalWins;
+  el("stat-avg").textContent=avg;
+}
+function renderBadge(){
+  const cm=cat(S.category||S.selectedCat);
+  const dc=S.difficulty==="easy"?"#6ee7b7":"#f87171";
+  el("cat-badge").className="visible";
+  el("cat-badge").innerHTML=`
+    <span class="badge" style="background:${cm.color}15;border-color:${cm.color}40;color:${cm.color};font-family:var(--sans);font-size:11px">${cm.icon} ${cm.label.toUpperCase()}</span>
+    <span class="badge" style="background:${dc}15;border-color:${dc}40;color:${dc};font-family:var(--sans);font-size:10px">${diff().label.toUpperCase()}</span>`;
+}
+
+// ════════════════════════════════════════════════
+//  IDLE SCREEN
+// ════════════════════════════════════════════════
+function renderIdle(){
+  S.phase="idle";
+  el("cat-badge").className=""; el("cat-badge").innerHTML="";
+  el("screen-loading").style.display="none";
+  el("screen-playing").style.display="none";
+  el("screen-idle").style.display="block";
+  renderStats();
+  const cm=cat(S.selectedCat);
+  el("screen-idle").innerHTML=`
+    <p id="idle-desc">Pick a category and difficulty.<br>
+    Guess words and get scored on how close you are.<br>
+    Clues &amp; facts unlock as you play. Hints available too.<br>
+    <em>Forfeit anytime to see the answer.</em></p>
+    <div id="difficulty-row">
+      <button class="diff-btn ${S.difficulty==="easy"?"active":""}" data-diff="easy" onclick="setDiff('easy')">Easy<span class="diff-label">10 guesses · 3 hints</span></button>
+      <button class="diff-btn ${S.difficulty==="hard"?"active":""}" data-diff="hard" onclick="setDiff('hard')">Hard<span class="diff-label">6 guesses · 1 hint</span></button>
+    </div>
+    <div id="cat-grid">${CATEGORIES.map(c=>`
+      <button class="cat-btn ${S.selectedCat===c.id?"selected":""}"
+        style="${S.selectedCat===c.id?`background:${c.color}18;border-color:${c.color}55`:""}"
+        onclick="selectCat('${c.id}')">
+        <span class="cat-icon">${c.icon}</span>
+        <span class="cat-name" style="${S.selectedCat===c.id?`color:${c.color}`:"color:rgba(232,228,220,0.38)"}">${c.label}</span>
+      </button>`).join("")}</div>
+    <button id="start-btn" style="background:${cm.color}22;border:1.5px solid ${cm.color}55;color:var(--text)" onclick="startGame()">Begin the Hunt</button>`;
+}
+function setDiff(d){S.difficulty=d;renderIdle();}
+function selectCat(id){S.selectedCat=id;renderIdle();}
+
+// ════════════════════════════════════════════════
+//  LOADING
+// ════════════════════════════════════════════════
+function renderLoading(){
+  S.phase="loading";
+  el("screen-idle").style.display="none";
+  el("screen-playing").style.display="none";
+  el("screen-loading").style.display="block";
+  el("screen-loading").innerHTML=`<div id="loading"><div class="spinner"></div><p class="loading-text">choosing your mystery…</p></div>`;
+}
+
+// ════════════════════════════════════════════════
+//  START GAME
+// ════════════════════════════════════════════════
+function startGame(){
+  renderLoading();
+  setTimeout(()=>{
+    const pick=pickWord(S.selectedCat);
+    Object.assign(S,{
+      answer:pick.word, category:S.selectedCat,
+      introClues:pick.clues, attributes:pick.attrs,
+      guesses:[], hintsUsed:0, extraHints:[], bestScore:0,
+      endReason:null, revealedClues:1, revealedAttrs:[],
+      showForfeit:false, phase:"playing",
+    });
+    renderPlaying();
+  },500);
+}
+
+// ════════════════════════════════════════════════
+//  PLAYING SCREEN
+// ════════════════════════════════════════════════
+function renderPlaying(){
+  el("screen-loading").style.display="none";
+  el("screen-idle").style.display="none";
+  el("screen-playing").style.display="block";
+  renderBadge(); rebuild();
+  setTimeout(()=>{const i=el("guess-input");if(i)i.focus();},80);
+}
+
+function rebuild(){
+  const cm=cat(S.category), d=diff();
+  const gc=S.guesses.length, maxG=d.maxGuesses;
+  const rem=maxG-gc, danger=rem<=2;
+  const barCol=danger?"#f87171":cm.color;
+
+  el("screen-playing").innerHTML=`
+    ${S.endReason?revealBannerHTML(cm):""}
+
+    <div id="clues-section">
+      <div class="section-label">Clues ${S.revealedClues<3&&S.phase==="playing"?`<span style="color:${cm.color}55">· more unlock as you guess</span>`:""}</div>
+      ${S.introClues.map((c,i)=>{const r=i<S.revealedClues;return`
+        <div class="clue-chip ${r?"":"hidden"}" style="${r?`background:${cm.color}0d;border-color:${cm.color}30`:""}">
+          <span class="clue-num" style="${r?`color:${cm.color}`:""}"> ${r?(i+1)+".":"·"} </span>
+          <span class="clue-text" style="${r?"color:rgba(232,228,220,0.78)":""}">${c}</span>
+        </div>`;}).join("")}
+    </div>
+
+    ${Object.keys(S.attributes).length&&S.revealedAttrs.length?`
+    <div id="attrs-section">
+      <div class="section-label">Known Facts</div>
+      <div id="attrs-grid">${Object.entries(S.attributes).map(([k,v])=>{const vis=S.revealedAttrs.includes(k);return`
+        <div class="attr-badge ${vis?"":"hidden"}" style="border-color:${cm.color}20;opacity:${vis?1:0};transform:${vis?"scale(1)":"scale(0.92)"}">
+          <div class="attr-key" style="color:${cm.color}70">${k}</div>
+          <div class="attr-val">${v}</div>
+        </div>`;}).join("")}</div>
+    </div>`:""}
+
+    <div id="hints-section">
+      ${S.extraHints.map(h=>`<div class="extra-hint"><span style="font-size:13px;padding-top:1px">💡</span><span>${h}</span></div>`).join("")}
+      ${S.phase==="playing"&&S.hintsUsed<d.hints?`
+        <button id="hint-btn" onclick="fetchHint()" ${S.isFetchingHint?"disabled":""}>
+          ${S.isFetchingHint?`<span style="display:inline-block;animation:spin 1s linear infinite">⟳</span> fetching hint…`:`💡 Get a hint <span class="hint-count">(${d.hints-S.hintsUsed} left)</span>`}
+        </button>`:""}
+      ${S.hintsUsed>=d.hints&&S.phase==="playing"?`<div style="text-align:center;font-size:11px;color:var(--faint);padding:4px">no more hints available</div>`:""}
+    </div>
+
+    ${S.phase==="playing"?`
+    <div id="guess-counter">
+      <div class="counter-row">
+        <span class="label">Guesses used</span>
+        <span class="mono" style="font-size:11px;color:${danger?"#f87171":"rgba(232,228,220,0.35)"}">
+          ${gc} / ${maxG}${danger&&rem>0?` — ${rem} left!`:""}
+        </span>
+      </div>
+      <div class="counter-bar-track">
+        <div class="counter-bar-fill" style="width:${(gc/maxG)*100}%;background:${barCol};${danger?"box-shadow:0 0 8px "+barCol+"88":""}"></div>
+      </div>
+    </div>
+    <div>
+      <div id="guess-wrap">
+        <input id="guess-input" type="text" placeholder="guess a ${cm.label.toLowerCase()}…"
+          oninput="inputChanged()" onkeydown="if(event.key==='Enter')submitGuess()"
+          autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="none">
+        <button id="guess-btn" onclick="submitGuess()" style="color:#07070e;background:${cm.color};opacity:0.3">guess</button>
+      </div>
+      <div id="forfeit-area">
+        ${S.showForfeit?`
+          <div class="forfeit-confirm">
+            <button class="forfeit-yes" onclick="doForfeit()">✓ yes, reveal it</button>
+            <button class="forfeit-no" onclick="cancelForfeit()">keep playing</button>
+          </div>`:`
+          <button id="forfeit-btn" onclick="requestForfeit()">🏳️ forfeit &amp; reveal the answer</button>`}
+      </div>
+    </div>`:""}
+
+    ${gc>0?`<div id="guess-meta">
+      <span class="guess-meta-text">${gc} guess${gc!==1?"es":""}</span>
+      <span class="guess-meta-text">best: <span class="mono" style="font-weight:500;color:${scoreColor(S.bestScore)}">${S.bestScore}</span></span>
+    </div>`:""}
+
+    <div id="guesses-list">
+      ${S.guesses.length===0&&S.phase==="playing"?`<div id="empty-guesses">your guesses will appear here</div>`
+        :S.guesses.map((g,i)=>guessRowHTML(g,i,cm)).join("")}
+    </div>`;
+
+  setTimeout(()=>{
+    document.querySelectorAll(".guess-row").forEach((r,i)=>{
+      setTimeout(()=>{
+        r.classList.add("visible");
+        const f=r.querySelector(".score-bar-fill");
+        if(f) setTimeout(()=>f.style.width=f.dataset.score+"%",60);
+        const p=r.querySelector(".guess-post-clue");
+        if(p) setTimeout(()=>p.classList.add("visible"),700);
+      },i===0?40:0);
+    });
+  },20);
+}
+
+function revealBannerHTML(cm){
+  const won=S.endReason==="won",ff=S.endReason==="forfeit";
+  const ac=won?cm.color:ff?"#fb923c":"#f87171";
+  return `<div id="reveal-banner" style="background:${ac}0a;border:1px solid ${ac}30">
+    <div class="reveal-emoji">${won?"🎯":ff?"🏳️":"💀"}</div>
+    <div class="reveal-sub">${won?"you got it!":ff?"you forfeited — the answer was":"out of guesses — the answer was"}</div>
+    <div class="reveal-answer" style="color:${ac}">${S.answer}</div>
+    <div class="reveal-meta">${cm.icon} ${cm.label}${won?` · solved in <strong style="color:rgba(232,228,220,0.7)">${S.guesses.length}</strong> guess${S.guesses.length!==1?"es":""}` :""}${S.hintsUsed>0?` · ${S.hintsUsed} hint${S.hintsUsed!==1?"s":""} used`:""} · ${S.difficulty} mode</div>
+    <button class="play-again-btn" style="background:${ac};color:#07070e" onclick="goIdle()">Play Again</button>
+  </div>`;
+}
+
+function guessRowHTML(g,i,cm){
+  const col=scoreColor(g.score);
+  return `<div class="guess-row">
+    <div class="guess-top">
+      <div class="guess-left"><span class="guess-num">${S.guesses.length-i}</span><span class="guess-word">${g.guess}</span></div>
+      <div class="guess-right"><span class="guess-hint">${g.hint}</span><span class="guess-score" style="color:${col}">${g.score}</span></div>
+    </div>
+    <div class="score-bar-track"><div class="score-bar-fill" data-score="${g.score}" style="background:${col};box-shadow:0 0 8px ${col}44;width:0%"></div></div>
+    ${g.postClue?`<div class="guess-post-clue"><span style="font-size:10px;padding-top:2px;opacity:0.5;color:${cm.color}">↳</span><span class="post-clue-text">${g.postClue}</span></div>`:""}
+  </div>`;
+}
+
+// ════════════════════════════════════════════════
+//  GAME LOGIC
+// ════════════════════════════════════════════════
+function inputChanged(){
+  const inp=el("guess-input"),btn=el("guess-btn");if(!inp||!btn)return;
+  const cm=cat(S.category);
+  btn.style.opacity=inp.value.trim()?"1":"0.3";
+  btn.style.background=cm.color;
+}
+
+function submitGuess(){
+  if(S.isGuessing||S.phase!=="playing")return;
+  const inp=el("guess-input");if(!inp)return;
+  const word=inp.value.trim().toLowerCase();if(!word)return;
+  if(S.guesses.find(g=>g.guess===word)){inp.value="";return;}
+  S.isGuessing=true; inp.value=""; inputChanged();
+  const btn=el("guess-btn");if(btn){btn.textContent="…";btn.style.opacity="0.5";}
+
+  const score=scoreGuess(word,S.answer);
+  const exact=word===S.answer||score>=99;
+  S.guesses.unshift({
+    guess:word,score:exact?100:score,
+    hint:scoreHint(exact?100:score),
+    postClue:exact?"":buildPostClue(word,S.answer),
+  });
+  if((exact?100:score)>S.bestScore) S.bestScore=exact?100:score;
+
+  const gc=S.guesses.length,rv=diff().clueReveal;
+  if(gc>=rv[0]&&S.revealedClues<2) S.revealedClues=2;
+  if(gc>=rv[1]&&S.revealedClues<3) S.revealedClues=3;
+  const keys=Object.keys(S.attributes);
+  S.revealedAttrs=keys.slice(0,Math.min(Math.floor(gc/diff().attrReveal),keys.length));
+
+  if(exact) endGame("won");
+  else if(S.guesses.length>=diff().maxGuesses) endGame("lost");
+
+  S.isGuessing=false;
+  rebuild();
+  setTimeout(()=>{const i=el("guess-input");if(i)i.focus();},50);
+}
+
+function endGame(reason){
+  S.phase="over"; S.endReason=reason;
+  S.revealedClues=3; S.revealedAttrs=Object.keys(S.attributes);
+  if(reason==="won"){totalWins++;streak++;}else{streak=0;}
+  history.unshift({answer:S.answer,category:S.category,difficulty:S.difficulty,
+    won:reason==="won",guessCount:S.guesses.length,hintsUsed:S.hintsUsed,
+    bestScore:S.bestScore,date:new Date().toISOString()});
+  if(history.length>100)history=history.slice(0,100);
+  savePersist();
+}
+
+async function fetchHint(){
+  if(S.isFetchingHint||S.phase!=="playing"||S.hintsUsed>=diff().hints)return;
+  S.isFetchingHint=true; rebuild();
+  let txt=await fetchDatamuseHint(S.answer,S.extraHints);
+  if(!txt){
+    const a=S.answer;
+    txt=`The answer is ${a.length} letters long and starts with "${a[0].toUpperCase()}".`;
+  }
+  S.extraHints.push(txt); S.hintsUsed++;
+  S.isFetchingHint=false; rebuild();
+  setTimeout(()=>{const i=el("guess-input");if(i)i.focus();},50);
+}
+
+function requestForfeit(){S.showForfeit=true;rebuild();}
+function cancelForfeit(){S.showForfeit=false;rebuild();setTimeout(()=>{const i=el("guess-input");if(i)i.focus();},50);}
+function doForfeit(){endGame("forfeit");rebuild();}
+function goIdle(){S.phase="idle";S.endReason=null;S.category="";renderIdle();renderStats();}
+
+// ════════════════════════════════════════════════
+//  LEADERBOARD
+// ════════════════════════════════════════════════
+let lbF="all";
+function openLeaderboard(){lbF="all";renderLB();el("lb-overlay").classList.add("open");}
+function closeLeaderboard(){el("lb-overlay").classList.remove("open");}
+function lbOverlayClick(e){if(e.target===el("lb-overlay"))closeLeaderboard();}
+function setLbFilter(f){lbF=f;renderLB();}
+
+function renderLB(){
+  const wins=history.filter(h=>h.won);
+  const avg=wins.length?(wins.reduce((a,h)=>a+h.guessCount,0)/wins.length).toFixed(1):"—";
+  const wr=history.length?Math.round(wins.length/history.length*100)+"%":"—";
+  el("lb-summary").innerHTML=`
+    <div class="lb-stat"><div class="lb-stat-val">${history.length}</div><div class="lb-stat-lbl">Games</div></div>
+    <div class="lb-stat"><div class="lb-stat-val">${wr}</div><div class="lb-stat-lbl">Win Rate</div></div>
+    <div class="lb-stat"><div class="lb-stat-val">${avg}</div><div class="lb-stat-lbl">Avg Guesses</div></div>`;
+  const filters=[{id:"all",l:"All"},{id:"won",l:"✓ Wins"},{id:"lost",l:"✕ Losses"},{id:"easy",l:"Easy"},{id:"hard",l:"Hard"}];
+  el("lb-filter").innerHTML=filters.map(f=>`<button class="lb-filter-btn ${lbF===f.id?"active":""}" onclick="setLbFilter('${f.id}')">${f.l}</button>`).join("");
+  let rows=[...history];
+  if(lbF==="won")rows=rows.filter(h=>h.won);
+  if(lbF==="lost")rows=rows.filter(h=>!h.won);
+  if(lbF==="easy")rows=rows.filter(h=>h.difficulty==="easy");
+  if(lbF==="hard")rows=rows.filter(h=>h.difficulty==="hard");
+  if(!rows.length){el("lb-list").innerHTML=`<div id="lb-empty">No games yet — play to build your history.</div>`;return;}
+  el("lb-list").innerHTML=rows.map((h,i)=>{
+    const cm=cat(h.category);
+    const rk=i===0?"gold":i===1?"silver":i===2?"bronze":"";
+    const rl=i===0?"🥇":i===1?"🥈":i===2?"🥉":`#${i+1}`;
+    const dt=new Date(h.date).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+    const dc=h.difficulty==="easy"?"#6ee7b7":"#f87171";
+    return `<div class="lb-row">
+      <span class="lb-rank ${rk}">${rl}</span>
+      <div class="lb-info">
+        <div class="lb-answer">${h.answer} ${cm.icon}</div>
+        <div class="lb-detail">${cm.label} · <span style="color:${dc}">${h.difficulty}</span> · ${dt}${h.hintsUsed>0?` · ${h.hintsUsed} hint${h.hintsUsed>1?"s":""}`:""}</div>
+      </div>
+      <div>
+        <div class="lb-score" style="color:${scoreColor(h.bestScore)}">${h.bestScore}</div>
+        <div class="lb-guesses">${h.guessCount} guess${h.guessCount!==1?"es":""}</div>
+      </div>
+      <span style="font-size:13px;color:${h.won?"#6ee7b7":"#f87171"}">${h.won?"✓":"✕"}</span>
+    </div>`;
+  }).join("");
+}
+
+// ════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════
+renderIdle();
+renderStats();
+</script>
+</body>
+</html>
